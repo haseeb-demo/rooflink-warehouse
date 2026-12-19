@@ -1,0 +1,77 @@
+{
+  "longitude": -119.70111019999999,
+  "input_id": "59fd4812-860f-4b5d-a6ff-8f8dd8e820fe",
+  "link": "https://www.google.com/maps/place/RoofLink+Warehouse/data=!4m7!3m6!1s0x80945da7e9184515:0xffc6fbbd2bd9b61b!8m2!3d36.8257316!4d-119.7011102!16s%2Fg%2F11n4xlk885!19sChIJFUUY6addlIARG7bZK737xv8?authuser=0&hl=en&g_ep=EgoyMDI2MTIxNi4wIJJjKgBIAVAD&rclk=1",
+  "cid": "18430695314963412507",
+  "title": "RoofLink Warehouse",
+  "categories": [
+    "Roofing supply store"
+  ],
+  "category": "Roofing supply store",
+  "address": "344 Clovis Ave, Clovis, CA 93612",
+  "open_hours": {},
+  "popular_times": {},
+  "web_site": "",
+  "phone": "(571) 737-1574",
+  "plus_code": "R7GX+7H Clovis, California",
+  "review_count": 0,
+  "review_rating": 0,
+  "reviews_per_rating": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0
+  },
+  "latitude": 36.8257316,
+  "longtitude": -119.70111019999999,
+  "status": "",
+  "description": "",
+  "reviews_link": "",
+  "thumbnail": "https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=CfWR6rf7ke5ZnUHX14eycA&cb_client=search.gws-prod.grass&w=408&h=240&yaw=266.86172&pitch=0&thumbfov=100",
+  "timezone": "America/Los_Angeles",
+  "price_range": "",
+  "data_id": "0x80945da7e9184515:0xffc6fbbd2bd9b61b",
+  "street_view_url": "",
+  "place_id": "ChIJFUUY6addlIARG7bZK737xv8",
+  "images": [],
+  "reservations": null,
+  "order_online": null,
+  "menu": {
+    "link": "",
+    "source": ""
+  },
+  "owner": {
+    "id": "",
+    "name": "RoofLink Warehouse (Owner)",
+    "link": ""
+  },
+  "complete_address": {
+    "borough": "Old Town Clovis",
+    "street": "344 Clovis Ave",
+    "city": "Clovis",
+    "postal_code": "93612",
+    "state": "California",
+    "country": "US"
+  },
+  "credit_cards_accepted": null,
+  "about": [
+    {
+      "id": "accessibility",
+      "name": "Accessibility",
+      "options": [
+        {
+          "name": "Wheelchair accessible entrance",
+          "enabled": true
+        },
+        {
+          "name": "Wheelchair accessible parking lot",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "user_reviews": [],
+  "user_reviews_extended": null,
+  "emails": null
+}
