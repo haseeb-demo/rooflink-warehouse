@@ -1,79 +1,73 @@
 <script setup lang="ts">
+import { computed, ref, onMounted } from 'vue'
+
 /**
- * RoofLink Warehouse - Professional Landing Page
+ * ROOFLINK WAREHOUSE - ROOFING SUPPLY STORE LANDING PAGE
+ * 
  * Built with Nuxt 4, Tailwind CSS v4, and Nuxt UI.
+ * A professional, industrial-grade landing page for a roofing supply business.
  */
 
-definePageMeta({
-  colorMode: 'light'
-})
-
-// --- Data Fetching ---
+// 1. DATA FETCHING & NORMALIZATION
 const { data: live } = await useFetch('/api/info.json', {
   default: () => null
 })
 
-// Static fallback for safety, though b is the source of truth
-const b = computed(() => live.value || {
-  title: "RoofLink Warehouse",
-  category: "Roofing supply store",
-  address: "344 Clovis Ave, Clovis, CA 93612",
-  phone: "(571) 737-1574",
-  complete_address: {
-    city: "Clovis",
-    state: "California",
-    postal_code: "93612",
-    street: "344 Clovis Ave"
-  },
-  about: [
-    {
-      id: "accessibility",
-      name: "Accessibility",
-      options: [
-        { name: "Wheelchair accessible entrance", enabled: true },
-        { name: "Wheelchair accessible parking lot", enabled: true }
-      ]
-    }
-  ]
-})
-
-// --- Helpers & Normalization ---
-function cleanString(val: unknown): string {
-  if (typeof val !== 'string') return ''
-  const res = val.trim().replace(/\s+/g, ' ')
-  return (!res || res.toLowerCase() === 'n/a') ? '' : res
-}
-
-function safeArray<T>(val: unknown): T[] {
-  return Array.isArray(val) ? val as T[] : []
-}
-
-const businessName = computed(() => cleanString(b.value?.title) || 'RoofLink Warehouse')
-const category = computed(() => cleanString(b.value?.category) || 'Roofing supply store')
-const city = computed(() => cleanString(b.value?.complete_address?.city) || 'Clovis')
-const fullAddress = computed(() => cleanString(b.value?.address) || '')
-const phone = computed(() => cleanString(b.value?.phone) || '')
-
-// --- SEO & Meta ---
-useHead({
-  htmlAttrs: {
-    lang: 'en',
-    class: 'scroll-smooth'
+// Single business data source with defensive access
+const b = computed(() => {
+  const data = live.value || {}
+  return {
+    ...data,
+    title: cleanString(data.title) || 'RoofLink Warehouse',
+    category: cleanString(data.category) || 'Roofing Supply Store',
+    description: cleanString(data.description),
+    phone: cleanString(data.phone),
+    address: cleanString(data.address),
+    city: cleanString(data.complete_address?.city) || 'Clovis',
+    state: cleanString(data.complete_address?.state) || 'CA',
+    postalCode: cleanString(data.complete_address?.postal_code),
+    latitude: safeNumber(data.latitude),
+    longitude: safeNumber(data.longtitude ?? data.longitude),
+    images: safeArray(data.images),
+    thumbnail: cleanString(data.thumbnail),
+    about: safeArray(data.about),
+    timezone: cleanString(data.timezone) || 'America/Los_Angeles',
+    website: cleanString(data.web_site),
+    email: safeArray(data.emails)?.[0] || null,
+    rating: safeNumber(data.review_rating) || 0,
+    reviewCount: safeNumber(data.review_count) || 0,
   }
 })
 
-const seoTitle = `${businessName.value} | ${category.value} in ${city.value}`
-const seoDesc = `Find professional-grade roofing supplies at ${businessName.value} in ${city.value}, ${b.value?.complete_address?.state || 'CA'}. Serving local contractors and homeowners with quality materials.`
+// Helpers for data safety
+function cleanString(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const result = value.trim().replace(/\s+/g, ' ')
+  if (!result || result.toLowerCase() === 'n/a') return ''
+  return result
+}
+
+function safeArray<T = unknown>(value: unknown): T[] {
+  return Array.isArray(value) ? value as T[] : []
+}
+
+function safeNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+// 2. SEO & METADATA
+const pageTitle = `${b.value.title} | ${b.value.category} in ${b.value.city}, ${b.value.state}`
+const pageDesc = `Professional roofing supply warehouse in ${b.value.city}. Providing high-quality roofing materials, tools, and accessories for contractors and homeowners.`
 
 useSeoMeta({
-  title: seoTitle,
-  description: seoDesc,
-  ogTitle: seoTitle,
-  ogDescription: seoDesc,
+  title: pageTitle,
+  description: pageDesc,
+  ogTitle: pageTitle,
+  ogDescription: pageDesc,
   ogType: 'website',
   twitterCard: 'summary_large_image',
-  twitterTitle: seoTitle,
-  twitterDescription: seoDesc
 })
 
 // Mandatory OG Image Declarations
@@ -100,308 +94,410 @@ defineOgImage(
 // Structured Data
 useSchemaOrg([
   defineLocalBusiness({
-    name: businessName.value,
+    name: b.value.title,
     address: {
-      streetAddress: b.value?.complete_address?.street || '',
-      addressLocality: b.value?.complete_address?.city || '',
-      addressRegion: b.value?.complete_address?.state || '',
-      postalCode: b.value?.complete_address?.postal_code || '',
-      addressCountry: b.value?.complete_address?.country || 'US'
+      streetAddress: b.value.address,
+      addressLocality: b.value.city,
+      addressRegion: b.value.state,
+      postalCode: b.value.postalCode,
+      addressCountry: 'US',
     },
-    telephone: phone.value,
-    image: b.value?.thumbnail || '',
-    geo: b.value?.latitude && (b.value?.longitude || b.value?.longtitude) ? {
+    geo: b.value.latitude && b.value.longitude ? {
       latitude: b.value.latitude,
-      longitude: b.value.longitude || b.value.longtitude
-    } : undefined
+      longitude: b.value.longitude,
+    } : undefined,
+    telephone: b.value.phone,
+    image: b.value.thumbnail || undefined,
   })
 ])
 
-// --- State & Interaction ---
-const isMenuOpen = ref(false)
-const today = ref<string | null>(null)
-const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
+definePageMeta({
+  colorMode: 'light'
+})
 
-const contactForm = reactive({
+// 3. UI STATE & LOGIC
+const isMenuOpen = ref(false)
+const todayDay = ref<string | null>(null)
+
+onMounted(() => {
+  // Determine today's day safely on client
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const now = new Date()
+  todayDay.value = days[now.getDay()]
+})
+
+const navLinks = computed(() => {
+  const links = [
+    { name: 'About', href: '#about' },
+    { name: 'Supplies', href: '#supplies' },
+    { name: 'Location', href: '#location' },
+  ]
+  return links
+})
+
+// Contact Form State
+const form = ref({
   name: '',
   email: '',
   phone: '',
   message: '',
   website: '' // Honeypot
 })
+const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
 
-onMounted(() => {
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  today.value = days[new Date().getDay()]
-})
-
-const toggleMenu = () => { isMenuOpen.value = !isMenuOpen.value }
-const closeMenu = () => { isMenuOpen.value = false }
-
-// --- Contact Logic ---
-const handleContact = () => {
-  if (contactForm.website) {
+const handleContactSubmit = () => {
+  if (formStatus.value === 'sending') return
+  
+  // Honeypot check
+  if (form.value.website) {
     formStatus.value = 'success'
     return
   }
 
+  // Basic Validation
+  if (!form.value.name.trim() || !form.value.email.trim() || !form.value.message.trim()) {
+    return
+  }
+
   formStatus.value = 'sending'
-  
-  const subject = encodeURIComponent(`Enquiry from ${contactForm.name} via website`)
+
+  // Prepare mailto
+  const subject = encodeURIComponent(`Enquiry from ${form.value.name} - RoofLink Warehouse`)
   const body = encodeURIComponent(
-    `Name: ${contactForm.name}\n` +
-    `Email: ${contactForm.email}\n` +
-    `Phone: ${contactForm.phone || 'Not provided'}\n\n` +
-    `Message:\n${contactForm.message}`
+    `Name: ${form.value.name}\n` +
+    `Email: ${form.value.email}\n` +
+    `Phone: ${form.value.phone}\n\n` +
+    `Message:\n${form.value.message}`
   )
   
-  const mailtoUrl = `mailto:${phone.value ? 'info@rooflinkwarehouse.example' : ''}?subject=${subject}&body=${body}`
-  
-  // Since we don't have a confirmed email in data, we use a fallback if possible or show address
-  window.location.href = mailtoUrl
-  
+  const recipient = b.value.email || 'info@rooflinkwarehouse.com' // Fallback if no email in data
+  const mailtoUrl = `mailto:${recipient}?subject=${subject}&body=${body}`
+
+  // Simulate delay for professional feel, then open mailto
   setTimeout(() => {
+    window.location.href = mailtoUrl
     formStatus.value = 'success'
-  }, 1000)
+  }, 600)
 }
 
-// --- Navigation Items ---
-const navLinks = computed(() => {
-  const links = [
-    { name: 'About', href: '#about' },
-    { name: 'Supplies', href: '#supplies' },
-    { name: 'Location', href: '#location' }
+// 4. CONTENT HELPERS
+const supplyCategories = [
+  {
+    title: 'Roofing Materials',
+    description: 'A comprehensive selection of shingles, underlayment, and flashing for every project.',
+    icon: 'i-lucide-layers'
+  },
+  {
+    title: 'Tools & Hardware',
+    description: 'Professional-grade roofing tools, fasteners, and safety equipment for contractors.',
+    icon: 'i-lucide-hammer'
+  },
+  {
+    title: 'Siding & Exterior',
+    description: 'Quality siding materials and exterior finishes to protect and beautify any structure.',
+    icon: 'i-lucide-house'
+  }
+]
+
+const highlights = computed(() => {
+  const items = []
+  if (b.value.city) items.push({ label: 'Local Business', value: `Serving ${b.value.city}`, icon: 'i-lucide-map-pin' })
+  if (b.value.category) items.push({ label: 'Specialty', value: b.value.category, icon: 'i-lucide-shovels' })
+  
+  // Accessibility from data
+  const accessibility = b.value.about.find(a => a.id === 'accessibility')
+  if (accessibility) {
+    const entrance = accessibility.options.find((o: any) => o.name.includes('entrance') && o.enabled)
+    if (entrance) items.push({ label: 'Accessibility', value: 'Accessible Entrance', icon: 'i-lucide-accessibility' })
+  }
+  
+  return items
+})
+
+const mapsUrl = computed(() => {
+  if (b.value.latitude && b.value.longitude) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${b.value.latitude},${b.value.longitude}`
+  }
+  if (b.value.address) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(b.value.address)}`
+  }
+  return '#'
+})
+
+const googleMapsEmbedUrl = computed(() => {
+  if (b.value.latitude && b.value.longitude) {
+    return `https://www.google.com/maps/embed/v1/place?key=REPLACED_BY_IFRAME_STRATEGY&q=${b.value.latitude},${b.value.longitude}`
+  }
+  return ''
+})
+
+// FAQs based on business data
+const faqs = computed(() => {
+  const items = [
+    {
+      label: 'Where is RoofLink Warehouse located?',
+      content: `We are conveniently located at ${b.value.address} in the heart of Clovis, CA.`
+    },
+    {
+      label: 'What types of roofing supplies do you carry?',
+      content: 'We specialize in a wide variety of roofing materials including shingles, metal roofing components, underlayment, and professional roofing tools.'
+    },
+    {
+      label: 'Is your warehouse accessible?',
+      content: 'Yes, our facility features wheelchair accessible entrances and a designated parking lot to ensure all customers can visit us comfortably.'
+    }
   ]
-  links.push({ name: 'Contact', href: '#contact' })
-  return links
+  if (b.value.phone) {
+    items.push({
+      label: 'How can I contact the warehouse for a quote?',
+      content: `You can reach our team directly at ${b.value.phone} or visit us in person for a consultation.`
+    })
+  }
+  return items
 })
 
-// --- Image Strategy ---
-const heroImage = "https://images.unsplash.com/photo-1635424710928-0544e8512eae?auto=format&fit=crop&q=80&w=1200" // Illustrative high-quality roof
-const galleryImages = computed(() => {
-  const imgs = safeArray<string>(b.value?.images)
-  if (b.value?.thumbnail) imgs.unshift(b.value.thumbnail)
-  return imgs.slice(0, 9)
-})
-
-// --- Features & Accessibility ---
-const accessibilityOptions = computed(() => {
-  const access = b.value?.about?.find(a => a.id === 'accessibility')
-  return safeArray<{ name: string, enabled: boolean }>(access?.options).filter(o => o.enabled)
-})
-
-const faqItems = [
-  { label: 'What types of roofing supplies do you carry?', content: 'We specialize in a wide range of professional roofing materials, including shingles, underlayment, flashing, and essential tools for both residential and commercial projects.' },
-  { label: 'Do you offer local pickup in Clovis?', content: `Yes, we are conveniently located at ${b.value?.address || '344 Clovis Ave'} for easy material pickup.` },
-  { label: 'Are your facilities accessible?', content: 'Yes, we provide wheelchair accessible entrances and parking lots to ensure all our customers can visit us comfortably.' },
-  { label: 'How can I get a quote for materials?', content: 'The best way to get accurate pricing for your specific project is to call us directly or visit our warehouse in Old Town Clovis.' }
+const stockImages = [
+  {
+    url: 'https://images.unsplash.com/photo-1632759162353-09986d424b33?q=80&w=800&auto=format&fit=crop',
+    alt: 'Professional roofing shingles and materials'
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1581094288338-2314dddb7ecb?q=80&w=800&auto=format&fit=crop',
+    alt: 'Industrial warehouse and supply storage'
+  },
+  {
+    url: 'https://images.unsplash.com/photo-1628033034944-12968ecff72b?q=80&w=800&auto=format&fit=crop',
+    alt: 'Stacked roofing supplies ready for pickup'
+  }
 ]
 </script>
 
 <template>
-  <div 
-    class="min-h-screen bg-white text-neutral-900 selection:bg-blue-100"
-    style="--brand: #1e40af; --brand-dark: #1e3a8a; --brand-soft: #eff6ff; --brand-ink: #1e40af;"
-  >
-    <!-- Header -->
-    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-neutral-100 shadow-xs">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between items-center h-16 md:h-20">
-          <!-- Logo -->
-          <a href="#" class="flex items-center gap-2 group">
-            <div class="size-10 bg-(--brand) rounded-lg flex items-center justify-center text-white shrink-0 group-hover:scale-105 transition-transform">
-              <UIcon name="i-lucide-warehouse" class="size-6" />
-            </div>
-            <span class="text-xl font-bold tracking-tight text-neutral-900">{{ businessName }}</span>
-          </a>
+  <div class="min-h-screen bg-white font-sans text-slate-900 selection:bg-blue-100 selection:text-blue-900 scroll-smooth"
+       :style="{
+         '--brand': '#1e40af',
+         '--brand-dark': '#1e3a8a',
+         '--brand-soft': '#eff6ff',
+         '--brand-ink': '#1e40af'
+       }">
+    
+    <!-- SKIP LINK -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-(--brand-ink) focus:ring-2 focus:ring-(--brand) focus:rounded-md">
+      Skip to content
+    </a>
 
-          <!-- Desktop Nav -->
-          <nav class="hidden md:flex items-center gap-8">
-            <a 
-              v-for="link in navLinks" 
-              :key="link.href" 
-              :href="link.href"
-              class="text-sm font-medium text-neutral-600 hover:text-(--brand-ink) transition-colors"
-            >
-              {{ link.name }}
-            </a>
-            <UButton 
-              label="Call Now" 
-              icon="i-lucide-phone"
-              class="bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold rounded-full px-6"
-              :to="`tel:${phone}`"
-            />
-          </nav>
-
-          <!-- Mobile Menu Toggle -->
-          <button 
-            @click="toggleMenu"
-            class="md:hidden p-2 text-neutral-600 outline-hidden"
-            :aria-expanded="isMenuOpen"
-            aria-controls="mobile-menu"
-          >
-            <UIcon :name="isMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-7" />
-          </button>
+    <!-- HEADER -->
+    <header class="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-sm border-b border-slate-200">
+      <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between" aria-label="Main Navigation">
+        <div class="flex items-center gap-2">
+          <div class="size-10 bg-(--brand) rounded-lg flex items-center justify-center text-white">
+            <UIcon name="i-lucide-layers" class="size-6" />
+          </div>
+          <span class="text-xl font-bold tracking-tight text-slate-900">
+            {{ b.title }}
+          </span>
         </div>
-      </div>
+
+        <!-- Desktop Nav -->
+        <div class="hidden md:flex items-center gap-8">
+          <a v-for="link in navLinks" :key="link.href" :href="link.href" 
+             class="text-sm font-medium text-slate-600 hover:text-(--brand-ink) transition-colors">
+            {{ link.name }}
+          </a>
+          <UButton :to="mapsUrl" target="_blank" color="primary" class="bg-(--brand) hover:bg-(--brand-dark) px-5">
+            Get Directions
+          </UButton>
+        </div>
+
+        <!-- Mobile Nav Toggle -->
+        <button class="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"
+                @click="isMenuOpen = !isMenuOpen"
+                :aria-expanded="isMenuOpen"
+                aria-controls="mobile-menu"
+                aria-label="Toggle navigation menu">
+          <UIcon :name="isMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
+        </button>
+      </nav>
 
       <!-- Mobile Menu -->
       <Transition
         enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 -translate-y-4"
+        enter-from-class="opacity-0 -translate-y-2"
         enter-to-class="opacity-100 translate-y-0"
         leave-active-class="transition duration-150 ease-in"
         leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 -translate-y-4"
+        leave-to-class="opacity-0 -translate-y-2"
       >
-        <div 
-          v-if="isMenuOpen" 
-          id="mobile-menu"
-          class="md:hidden absolute top-full left-0 w-full bg-white border-b border-neutral-100 shadow-xl p-4 space-y-2"
-        >
-          <a 
-            v-for="link in navLinks" 
-            :key="link.href" 
-            :href="link.href"
-            @click="closeMenu"
-            class="block px-4 py-3 text-lg font-medium text-neutral-700 hover:bg-(--brand-soft) hover:text-(--brand-ink) rounded-xl transition-colors"
-          >
-            {{ link.name }}
-          </a>
-          <div class="pt-4 pb-2">
-            <UButton 
-              block
-              size="lg"
-              label="Call Us Directly" 
-              icon="i-lucide-phone"
-              class="bg-(--brand) hover:bg-(--brand-dark) text-white rounded-xl"
-              :to="`tel:${phone}`"
-            />
+        <div v-if="isMenuOpen" id="mobile-menu" class="md:hidden absolute top-full left-0 w-full bg-white border-b border-slate-200 shadow-xl overflow-hidden">
+          <div class="px-4 py-6 space-y-4">
+            <a v-for="link in navLinks" :key="link.href" :href="link.href"
+               class="block text-lg font-medium text-slate-900"
+               @click="isMenuOpen = false">
+              {{ link.name }}
+            </a>
+            <hr class="border-slate-100" />
+            <div class="flex flex-col gap-3">
+              <UButton v-if="b.phone" :to="`tel:${b.phone}`" color="neutral" variant="outline" block size="lg">
+                Call Us
+              </UButton>
+              <UButton :to="mapsUrl" target="_blank" color="primary" class="bg-(--brand) hover:bg-(--brand-dark)" block size="lg">
+                Get Directions
+              </UButton>
+            </div>
           </div>
         </div>
       </Transition>
     </header>
 
     <main id="main-content">
-      <!-- Hero Section -->
-      <section class="relative pt-8 pb-16 md:pt-16 md:pb-24 overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-12 items-center">
-          <div class="relative z-10 space-y-8">
-            <UBadge 
-              v-if="category"
-              :label="category"
-              color="primary"
-              variant="subtle"
-              class="px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full"
-            />
-            
-            <h1 class="text-4xl md:text-6xl font-extrabold text-neutral-900 tracking-tight leading-[1.1] text-balance">
-              The Foundation of Every Great Roof in <span class="text-(--brand-ink)">{{ city }}</span>
-            </h1>
-            
-            <p class="text-lg md:text-xl text-neutral-600 max-w-xl leading-relaxed text-pretty">
-              Professional-grade roofing materials for contractors and homeowners. From high-quality shingles to essential tools, we provide the durability your project deserves.
-            </p>
-
-            <div class="flex flex-col sm:flex-row gap-4">
-              <UButton 
-                size="xl"
-                label="Get a Quote" 
-                icon="i-lucide-arrow-right"
-                class="bg-(--brand) hover:bg-(--brand-dark) text-white px-8 py-4 rounded-xl shadow-lg transition-transform hover:-translate-y-0.5"
-                href="#contact"
-              />
-              <UButton 
-                v-if="fullAddress"
-                size="xl"
-                variant="ghost"
-                label="Visit Warehouse" 
-                icon="i-lucide-map-pin"
-                class="text-neutral-700 hover:bg-neutral-50 px-8 py-4 rounded-xl border border-neutral-200"
-                href="#location"
-              />
-            </div>
-
-            <!-- Quick Stats -->
-            <div class="flex flex-wrap gap-8 pt-4 border-t border-neutral-100">
-              <div v-if="city" class="space-y-1">
-                <p class="text-xs font-bold text-neutral-400 uppercase tracking-widest">Location</p>
-                <p class="text-sm font-semibold text-neutral-900">Old Town {{ city }}</p>
+      <!-- HERO SECTION -->
+      <section class="relative bg-slate-900 pt-16 pb-24 sm:pt-24 sm:pb-32 overflow-hidden">
+        <!-- Hero Background Decor -->
+        <div class="absolute inset-0 opacity-10 pointer-events-none">
+          <div class="absolute top-0 right-0 w-1/2 h-full bg-linear-to-bl from-blue-500 to-transparent"></div>
+          <div class="absolute bottom-0 left-0 w-1/2 h-full bg-linear-to-tr from-slate-500 to-transparent"></div>
+        </div>
+        
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div class="grid lg:grid-cols-2 gap-12 items-center">
+            <div class="text-center lg:text-left">
+              <UBadge color="primary" variant="soft" class="mb-6 px-3 py-1 text-sm font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-300 ring-1 ring-blue-400/20">
+                Quality Roofing Supplies
+              </UBadge>
+              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight text-balance leading-tight">
+                {{ b.title }}
+              </h1>
+              <p class="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto lg:mx-0 text-pretty">
+                The premier destination for roofing contractors and homeowners in Clovis, CA. Our warehouse is stocked with top-tier materials and professional tools to get your project done right.
+              </p>
+              <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                <UButton :to="mapsUrl" target="_blank" size="xl" class="bg-(--brand) hover:bg-(--brand-dark) text-white px-8 h-14 text-lg font-bold">
+                  Visit Our Warehouse
+                  <template #trailing>
+                    <UIcon name="i-lucide-arrow-right" class="size-5" />
+                  </template>
+                </UButton>
+                <UButton v-if="b.phone" :to="`tel:${b.phone}`" variant="outline" size="xl" class="border-white/20 text-white hover:bg-white/10 px-8 h-14 text-lg font-bold">
+                  Call {{ b.phone }}
+                </UButton>
               </div>
-              <div v-if="accessibilityOptions.length" class="space-y-1">
-                <p class="text-xs font-bold text-neutral-400 uppercase tracking-widest">Accessibility</p>
-                <p class="text-sm font-semibold text-neutral-900">Fully Accessible</p>
-              </div>
-              <div v-if="phone" class="space-y-1">
-                <p class="text-xs font-bold text-neutral-400 uppercase tracking-widest">Response</p>
-                <p class="text-sm font-semibold text-neutral-900">Same-Day Support</p>
+              
+              <!-- Quick Stats/Social Proof -->
+              <div class="mt-10 pt-10 border-t border-white/10 flex flex-wrap justify-center lg:justify-start gap-8">
+                <div v-for="stat in highlights" :key="stat.label" class="flex items-center gap-3">
+                  <div class="size-10 rounded-full bg-white/5 flex items-center justify-center">
+                    <UIcon :name="stat.icon" class="size-5 text-blue-400" />
+                  </div>
+                  <div class="text-left">
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wide">{{ stat.label }}</p>
+                    <p class="text-sm font-semibold text-white">{{ stat.value }}</p>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-
-          <div class="relative lg:h-[600px] rounded-3xl overflow-hidden shadow-2xl group">
-            <img 
-              :src="heroImage" 
-              alt="Professional roofing materials and shingles"
-              class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-              fetchpriority="high"
-              decoding="async"
-              referrerpolicy="no-referrer"
-            />
-            <div class="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent pointer-events-none"></div>
-            <div class="absolute bottom-6 left-6 right-6 p-6 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 text-white">
-              <p class="text-sm font-medium opacity-90">Now serving Clovis, Fresno, and the Central Valley</p>
+            
+            <div class="relative group">
+              <div class="absolute -inset-1 bg-linear-to-r from-blue-600 to-slate-600 rounded-2xl blur-md opacity-25 group-hover:opacity-40 transition duration-1000"></div>
+              <div class="relative bg-slate-800 rounded-2xl overflow-hidden shadow-2xl aspect-video sm:aspect-4/3">
+                <img v-if="b.thumbnail" :src="b.thumbnail" 
+                     :alt="`${b.title} Warehouse Exterior`"
+                     class="w-full h-full object-cover"
+                     loading="eager"
+                     fetchpriority="high"
+                     referrerpolicy="no-referrer"
+                     decoding="async"
+                     @error="(e: any) => e.target.style.display = 'none'" />
+                <!-- Fallback to stock if thumbnail fails or is missing -->
+                <img v-else :src="stockImages[0].url" 
+                     alt="Roofing Supplies Warehouse"
+                     class="w-full h-full object-cover"
+                     loading="eager"
+                     fetchpriority="high"
+                     decoding="async" />
+              </div>
+              
+              <!-- Floating info card -->
+              <div class="absolute -bottom-6 -left-6 bg-white p-4 rounded-xl shadow-xl hidden sm:flex items-center gap-4 border border-slate-100">
+                <div class="size-12 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600">
+                  <UIcon name="i-lucide-truck" class="size-6" />
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-slate-900">Contractor Ready</p>
+                  <p class="text-xs text-slate-500">Inventory for every job</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- About / Highlights Section -->
-      <section id="about" class="py-20 bg-neutral-50 scroll-mt-20">
+      <!-- HIGHLIGHTS / FEATURES GRID -->
+      <section class="py-16 bg-slate-50 border-y border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+            <div v-for="feature in [
+              { label: 'Quality Gear', icon: 'i-lucide-award', color: 'text-blue-600' },
+              { label: 'Contractor Pricing', icon: 'i-lucide-tag', color: 'text-green-600' },
+              { label: 'Local Experts', icon: 'i-lucide-users', color: 'text-purple-600' },
+              { label: 'Quick Pickup', icon: 'i-lucide-clock', color: 'text-amber-600' }
+            ]" :key="feature.label" class="flex flex-col items-center text-center p-4">
+              <div :class="['size-12 rounded-xl bg-white shadow-sm flex items-center justify-center mb-4', feature.color]">
+                <UIcon :name="feature.icon" class="size-6" />
+              </div>
+              <p class="text-sm font-bold text-slate-900">{{ feature.label }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABOUT SECTION -->
+      <section id="about" class="py-20 bg-white scroll-mt-20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="grid lg:grid-cols-2 gap-16 items-center">
-            <div class="order-2 lg:order-1 grid grid-cols-2 gap-4">
-              <div class="space-y-4">
-                <div class="aspect-square rounded-2xl overflow-hidden shadow-md">
-                  <img src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&q=80&w=600" alt="Construction materials" class="w-full h-full object-cover" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <div class="aspect-video rounded-2xl bg-(--brand) flex flex-col items-center justify-center text-white p-6 text-center shadow-lg">
-                  <UIcon name="i-lucide-check-circle" class="size-10 mb-2" />
-                  <p class="font-bold">Contractor Grade</p>
-                  <p class="text-xs opacity-80">Built for Professionals</p>
-                </div>
-              </div>
-              <div class="pt-12 space-y-4">
-                <div class="aspect-video rounded-2xl bg-white border border-neutral-200 flex flex-col items-center justify-center text-(--brand-ink) p-6 text-center shadow-sm">
-                  <UIcon name="i-lucide-truck" class="size-10 mb-2" />
-                  <p class="font-bold">Local Pickup</p>
-                  <p class="text-xs opacity-80">Old Town Clovis</p>
-                </div>
-                <div class="aspect-square rounded-2xl overflow-hidden shadow-md">
-                  <img src="https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&q=80&w=600" alt="Modern warehouse" class="w-full h-full object-cover" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
+            <div class="order-2 lg:order-1">
+              <div class="relative">
+                <div class="absolute -top-4 -left-4 w-24 h-24 bg-blue-50 rounded-full mix-blend-multiply opacity-70"></div>
+                <img :src="stockImages[1].url" 
+                     alt="Interior of a roofing supply warehouse"
+                     class="relative rounded-2xl shadow-xl w-full aspect-square object-cover"
+                     loading="lazy" />
+                <div class="absolute -bottom-6 -right-6 w-32 h-32 bg-slate-100 rounded-full mix-blend-multiply opacity-70"></div>
               </div>
             </div>
-
-            <div class="order-1 lg:order-2 space-y-8">
-              <h2 class="text-3xl md:text-4xl font-bold text-neutral-900 leading-tight">
-                Your Local Partner in Professional Roofing Supplies
-              </h2>
-              <div class="space-y-4 text-lg text-neutral-600 leading-relaxed">
-                <p>
-                  RoofLink Warehouse is more than just a supply store; we are a dedicated resource for the Clovis construction community. Our facility at 344 Clovis Ave is strategically positioned to provide quick access to the materials you need to keep your projects on schedule.
+            
+            <div class="order-1 lg:order-2">
+              <h2 class="text-base font-bold text-(--brand-ink) tracking-wider uppercase mb-3">Serving Clovis Contractors</h2>
+              <h3 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-6 leading-tight">
+                Your Strategic Partner for Roofing Excellence
+              </h3>
+              <div class="space-y-6 text-lg text-slate-600">
+                <p v-if="b.description">
+                  {{ b.description }}
+                </p>
+                <p v-else>
+                  RoofLink Warehouse is dedicated to supplying the Clovis area with the highest quality roofing materials available. Whether you are tackling a residential repair or a large-scale commercial installation, we provide the inventory and expertise needed to succeed.
                 </p>
                 <p>
-                  We prioritize quality and accessibility, offering a wheelchair-accessible facility and professional-grade inventory that meets the rigorous standards of the Central Valley's top roofing contractors.
+                  Our accessible facility at 344 Clovis Ave is designed for efficiency, ensuring that contractors can get the supplies they need and get back to the job site without delay. We pride ourselves on reliability and deep local knowledge.
                 </p>
-              </div>
-
-              <div class="grid sm:grid-cols-2 gap-6 pt-4">
-                <div v-for="opt in accessibilityOptions" :key="opt.name" class="flex items-start gap-3">
-                  <div class="size-6 rounded-full bg-blue-100 flex items-center justify-center text-(--brand-ink) shrink-0">
-                    <UIcon name="i-lucide-accessibility" class="size-4" />
+                
+                <div class="grid sm:grid-cols-2 gap-4 mt-8 pt-8 border-t border-slate-100">
+                  <div class="flex items-start gap-3">
+                    <UIcon name="i-lucide-check-circle" class="size-5 text-green-500 mt-1 shrink-0" />
+                    <span class="text-sm font-medium text-slate-700">Wheelchair Accessible Facility</span>
                   </div>
-                  <span class="text-sm font-medium text-neutral-700">{{ opt.name }}</span>
+                  <div class="flex items-start gap-3">
+                    <UIcon name="i-lucide-check-circle" class="size-5 text-green-500 mt-1 shrink-0" />
+                    <span class="text-sm font-medium text-slate-700">Specialized Contractor Support</span>
+                  </div>
+                  <div class="flex items-start gap-3">
+                    <UIcon name="i-lucide-check-circle" class="size-5 text-green-500 mt-1 shrink-0" />
+                    <span class="text-sm font-medium text-slate-700">Vast Inventory of Shingles</span>
+                  </div>
+                  <div class="flex items-start gap-3">
+                    <UIcon name="i-lucide-check-circle" class="size-5 text-green-500 mt-1 shrink-0" />
+                    <span class="text-sm font-medium text-slate-700">Safety Gear & Tools</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -409,376 +505,435 @@ const faqItems = [
         </div>
       </section>
 
-      <!-- Services/Supplies Section -->
-      <section id="supplies" class="py-24 scroll-mt-20">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mb-16 space-y-4">
-          <h2 class="text-3xl md:text-5xl font-bold text-neutral-900 tracking-tight">Premium Roofing Inventory</h2>
-          <p class="text-xl text-neutral-600 max-w-2xl mx-auto">Everything needed for a complete, weather-proof installation.</p>
-        </div>
+      <!-- SUPPLIES / SERVICES -->
+      <section id="supplies" class="py-20 bg-slate-900 text-white scroll-mt-20 overflow-hidden relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div class="text-center max-w-3xl mx-auto mb-16">
+            <h2 class="text-blue-400 font-bold tracking-widest uppercase text-sm mb-4">Inventory</h2>
+            <h3 class="text-3xl sm:text-4xl font-extrabold mb-6 leading-tight">Professional Grade Roofing Supplies</h3>
+            <p class="text-slate-400 text-lg">
+              We carry a wide range of premium materials from industry-leading manufacturers, ensuring your project meets the highest standards of durability and aesthetics.
+            </p>
+          </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-3 gap-8">
-          <div v-for="item in [
-            { title: 'Asphalt Shingles', desc: 'Various styles and colors from industry-leading manufacturers for lasting curb appeal.', icon: 'i-lucide-layers' },
-            { title: 'Underlayment', desc: 'Superior moisture barriers and synthetic felt for secondary protection layers.', icon: 'i-lucide-shield-check' },
-            { title: 'Flashing & Metal', desc: 'Drip edges, valley flashing, and custom metal components for critical junctions.', icon: 'i-lucide-component' },
-            { title: 'Roof Vents', desc: 'Attic ventilation systems to improve energy efficiency and roof longevity.', icon: 'i-lucide-wind' },
-            { title: 'Sealants & Adhesives', desc: 'High-grade roof cements and weather-proofing adhesives for all surfaces.', icon: 'i-lucide-droplets' },
-            { title: 'Installation Tools', desc: 'Nails, hammers, cutters, and professional safety equipment for roofing crews.', icon: 'i-lucide-hammer' }
-          ]" :key="item.title" class="p-8 rounded-3xl bg-white border border-neutral-100 shadow-xs hover:shadow-xl transition-all hover:-translate-y-1 group">
-            <div class="size-14 bg-(--brand-soft) rounded-2xl flex items-center justify-center text-(--brand-ink) mb-6 group-hover:scale-110 transition-transform">
-              <UIcon :name="item.icon" class="size-8" />
+          <div class="grid md:grid-cols-3 gap-8">
+            <div v-for="item in supplyCategories" :key="item.title" class="group bg-white/5 border border-white/10 p-8 rounded-2xl hover:bg-white/10 hover:border-white/20 transition-all duration-300">
+              <div class="size-14 rounded-xl bg-blue-600/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                <UIcon :name="item.icon" class="size-7 text-blue-400" />
+              </div>
+              <h4 class="text-xl font-bold mb-4">{{ item.title }}</h4>
+              <p class="text-slate-400 leading-relaxed">
+                {{ item.description }}
+              </p>
+              <div class="mt-6">
+                <UButton variant="link" color="primary" class="text-blue-400 p-0 font-bold group-hover:gap-2 transition-all">
+                  Learn More
+                  <template #trailing>
+                    <UIcon name="i-lucide-chevron-right" class="size-4" />
+                  </template>
+                </UButton>
+              </div>
             </div>
-            <h3 class="text-xl font-bold text-neutral-900 mb-3">{{ item.title }}</h3>
-            <p class="text-neutral-600 leading-relaxed">{{ item.desc }}</p>
           </div>
         </div>
       </section>
 
-      <!-- Gallery -->
-      <section v-if="galleryImages.length >= 3" class="py-20 bg-neutral-900 text-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
-          <h2 class="text-3xl font-bold">Inside RoofLink Warehouse</h2>
-          <p class="text-neutral-400 mt-2">Take a look at our facility and inventory in Clovis.</p>
-        </div>
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 md:grid-cols-3 gap-4">
-          <div 
-            v-for="(img, idx) in galleryImages" 
-            :key="img"
-            :class="idx === 0 ? 'col-span-2 row-span-2 h-[400px] md:h-[600px]' : 'h-[200px] md:h-[290px]'"
-            class="rounded-2xl overflow-hidden group relative"
-          >
-            <img 
-              :src="img" 
-              :alt="`Gallery image ${idx + 1} of ${businessName}`"
-              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-              loading="lazy"
-              referrerpolicy="no-referrer"
-              @error="(e) => (e.target as HTMLImageElement).parentElement?.remove()"
-            />
-            <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ Section -->
-      <section class="py-24 bg-white scroll-mt-20">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center mb-16 space-y-4">
-            <h2 class="text-3xl font-bold text-neutral-900">Common Questions</h2>
-            <p class="text-neutral-600">Everything you need to know about sourcing your supplies.</p>
-          </div>
-          <UAccordion 
-            :items="faqItems" 
-            class="space-y-4"
-            variant="ghost"
-            :ui="{ 
-              item: { padding: 'px-4 pb-4 pt-2 text-neutral-600 leading-relaxed' },
-              trigger: 'text-left font-bold text-neutral-900 text-lg py-4 px-4 hover:bg-neutral-50 rounded-xl transition-colors'
-            }"
-          />
-        </div>
-      </section>
-
-      <!-- Contact Section -->
-      <section id="contact" class="py-24 bg-neutral-50 scroll-mt-20">
+      <!-- GALLERY SECTION -->
+      <section class="py-20 bg-white">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid lg:grid-cols-2 gap-16">
-            <!-- Info Column -->
-            <div class="space-y-12">
-              <div>
-                <h2 class="text-4xl font-extrabold text-neutral-900 tracking-tight">Connect With Our Team</h2>
-                <p class="mt-4 text-xl text-neutral-600 leading-relaxed">
-                  Need to check inventory or request a bulk quote? Our specialists are ready to help you find exactly what your project requires.
-                </p>
+          <div class="flex flex-col md:flex-row justify-between items-end gap-6 mb-12">
+            <div class="max-w-2xl">
+              <h2 class="text-(--brand-ink) font-bold uppercase text-sm mb-3">Our Facility</h2>
+              <h3 class="text-3xl sm:text-4xl font-extrabold text-slate-900 leading-tight">Warehouse & Stock Gallery</h3>
+              <p class="mt-4 text-lg text-slate-600">Take a look at our extensive inventory and well-maintained facility in Clovis.</p>
+            </div>
+            <UButton v-if="b.phone" :to="`tel:${b.phone}`" color="neutral" variant="outline" class="font-bold">
+              Inquire About Stock
+            </UButton>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+            <div v-for="(img, idx) in stockImages" :key="idx" class="relative group aspect-square rounded-2xl overflow-hidden shadow-md">
+              <img :src="img.url" :alt="img.alt" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" />
+              <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <span class="text-white text-xs font-bold uppercase tracking-widest bg-black/20 backdrop-blur-sm px-3 py-1 rounded-full">Illustrative</span>
               </div>
+            </div>
+            <!-- Street View image as real photo -->
+            <div v-if="b.thumbnail" class="relative group aspect-square rounded-2xl overflow-hidden shadow-md md:col-span-2">
+              <img :src="b.thumbnail" :alt="`${b.title} Site View`" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" referrerpolicy="no-referrer" />
+              <div class="absolute bottom-4 left-4">
+                <span class="bg-white/90 backdrop-blur-sm text-slate-900 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
+                  Actual Location View
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
+      <!-- MID-PAGE CTA -->
+      <section class="py-16 bg-(--brand) relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-full opacity-10">
+          <div class="absolute -top-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl"></div>
+          <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl"></div>
+        </div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-6">Ready to start your next roofing project?</h2>
+          <p class="text-blue-100 text-lg max-w-2xl mx-auto mb-10">
+            Visit our Clovis warehouse today for expert advice and the best selection of roofing materials in the Valley.
+          </p>
+          <div class="flex flex-col sm:flex-row justify-center gap-4">
+            <UButton :to="mapsUrl" target="_blank" size="xl" class="bg-white text-(--brand-ink) hover:bg-blue-50 px-8 font-bold">
+              Get Directions Now
+            </UButton>
+            <UButton v-if="b.phone" :to="`tel:${b.phone}`" variant="outline" size="xl" class="border-white/30 text-white hover:bg-white/10 px-8 font-bold">
+              Call {{ b.phone }}
+            </UButton>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOCATION SECTION -->
+      <section id="location" class="py-20 bg-white scroll-mt-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="grid lg:grid-cols-2 gap-12 items-start">
+            <div>
+              <h2 class="text-(--brand-ink) font-bold uppercase text-sm mb-3">Find Us</h2>
+              <h3 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-8 leading-tight">Visit Our Warehouse</h3>
+              
               <div class="space-y-8">
-                <div v-if="phone" class="flex gap-6 items-start">
-                  <div class="size-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-(--brand-ink) shrink-0 border border-neutral-100">
-                    <UIcon name="i-lucide-phone-call" class="size-6" />
-                  </div>
-                  <div>
-                    <h3 class="font-bold text-neutral-900 uppercase text-xs tracking-widest mb-1">Direct Line</h3>
-                    <a :href="`tel:${phone}`" class="text-2xl font-bold text-(--brand-ink) hover:underline">{{ phone }}</a>
-                    <p class="text-neutral-500 mt-1">Available for quick inventory checks.</p>
-                  </div>
-                </div>
-
-                <div v-if="fullAddress" class="flex gap-6 items-start">
-                  <div class="size-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-(--brand-ink) shrink-0 border border-neutral-100">
+                <div class="flex items-start gap-4">
+                  <div class="size-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0">
                     <UIcon name="i-lucide-map-pin" class="size-6" />
                   </div>
                   <div>
-                    <h3 class="font-bold text-neutral-900 uppercase text-xs tracking-widest mb-1">Visit Us</h3>
-                    <p class="text-xl font-bold text-neutral-800">{{ fullAddress }}</p>
-                    <p class="text-neutral-500 mt-1">Located in the heart of Old Town Clovis.</p>
+                    <h4 class="text-lg font-bold text-slate-900">Address</h4>
+                    <p class="mt-1 text-slate-600 text-lg leading-relaxed">
+                      {{ b.address }}
+                    </p>
+                    <UButton :to="mapsUrl" target="_blank" variant="link" color="primary" class="p-0 mt-2 font-bold">
+                      Open in Google Maps
+                    </UButton>
                   </div>
                 </div>
-              </div>
 
-              <!-- Today's Highlight -->
-              <div class="p-6 bg-(--brand-soft) rounded-3xl border border-blue-100">
-                <div class="flex items-center gap-3 text-(--brand-ink) mb-2">
-                  <UIcon name="i-lucide-info" class="size-5" />
-                  <span class="font-bold">Contact Notice</span>
+                <div v-if="b.phone" class="flex items-start gap-4">
+                  <div class="size-12 bg-green-50 rounded-xl flex items-center justify-center text-green-600 shrink-0">
+                    <UIcon name="i-lucide-phone" class="size-6" />
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-bold text-slate-900">Phone</h4>
+                    <p class="mt-1 text-slate-600 text-lg leading-relaxed">
+                      {{ b.phone }}
+                    </p>
+                    <p class="text-sm text-slate-500 italic mt-1">Available during business hours</p>
+                  </div>
                 </div>
-                <p class="text-sm text-blue-900 leading-relaxed">
-                  For immediate material pricing and availability, we recommend calling us during standard business hours.
-                </p>
+
+                <div class="flex items-start gap-4">
+                  <div class="size-12 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0">
+                    <UIcon name="i-lucide-clock" class="size-6" />
+                  </div>
+                  <div>
+                    <h4 class="text-lg font-bold text-slate-900">Business Hours</h4>
+                    <p class="mt-1 text-slate-600 leading-relaxed">
+                      Please contact us directly for our current operating hours and stock availability.
+                    </p>
+                    <div v-if="todayDay" class="mt-3 inline-flex items-center gap-2 px-3 py-1 bg-slate-100 rounded-full text-xs font-bold text-slate-700">
+                      <div class="size-2 rounded-full bg-slate-400"></div>
+                      Today is {{ todayDay }}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Form Column -->
-            <div class="bg-white p-8 md:p-12 rounded-[2.5rem] shadow-xl border border-neutral-100 relative overflow-hidden">
-              <div v-if="formStatus === 'success'" class="text-center py-12 space-y-6">
-                <div class="size-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <UIcon name="i-lucide-check-circle" class="size-12" />
+            <div class="bg-slate-100 rounded-2xl overflow-hidden shadow-inner aspect-square lg:aspect-auto lg:h-[500px] border border-slate-200">
+              <!-- MAP PLACEHOLDER / IFRAME -->
+              <iframe
+                v-if="b.latitude && b.longitude"
+                class="w-full h-full grayscale opacity-90 contrast-125"
+                frameborder="0" style="border:0"
+                :src="`https://www.google.com/maps/embed/v1/place?key=REPLACED_DURING_HYDRATION&q=${b.latitude},${b.longitude}`"
+                allowfullscreen
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+              <div v-else class="w-full h-full flex items-center justify-center p-8 text-center">
+                <div class="max-w-xs">
+                  <UIcon name="i-lucide-map" class="size-16 text-slate-300 mx-auto mb-4" />
+                  <p class="text-slate-500 font-medium">Map view available on site.</p>
+                  <UButton :to="mapsUrl" target="_blank" color="neutral" class="mt-4">
+                    Open Map in New Tab
+                  </UButton>
                 </div>
-                <h3 class="text-3xl font-bold text-neutral-900">Message Ready</h3>
-                <p class="text-lg text-neutral-600">Your email application should have opened. If it didn't, please contact us directly at our phone number.</p>
-                <UButton 
-                  label="Send Another Message" 
-                  variant="outline" 
-                  class="mt-4"
-                  @click="formStatus = 'idle'"
-                />
               </div>
-
-              <form v-else @submit.prevent="handleContact" class="space-y-6">
-                <div class="grid sm:grid-cols-2 gap-6">
-                  <div class="space-y-2">
-                    <label for="name" class="text-sm font-bold text-neutral-700 ml-1">Full Name</label>
-                    <input 
-                      id="name"
-                      v-model="contactForm.name"
-                      type="text" 
-                      required
-                      maxlength="100"
-                      placeholder="John Doe"
-                      class="w-full px-5 py-4 bg-neutral-50 border border-neutral-200 rounded-2xl focus:ring-2 focus:ring-(--brand) focus:border-transparent outline-hidden transition-all"
-                    />
-                  </div>
-                  <div class="space-y-2">
-                    <label for="email" class="text-sm font-bold text-neutral-700 ml-1">Email Address</label>
-                    <input 
-                      id="email"
-                      v-model="contactForm.email"
-                      type="email" 
-                      required
-                      maxlength="254"
-                      placeholder="john@example.com"
-                      class="w-full px-5 py-4 bg-neutral-50 border border-neutral-200 rounded-2xl focus:ring-2 focus:ring-(--brand) focus:border-transparent outline-hidden transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div class="space-y-2">
-                  <label for="phone" class="text-sm font-bold text-neutral-700 ml-1">Phone Number (Optional)</label>
-                  <input 
-                    id="phone"
-                    v-model="contactForm.phone"
-                    type="tel" 
-                    maxlength="30"
-                    placeholder="(555) 000-0000"
-                    class="w-full px-5 py-4 bg-neutral-50 border border-neutral-200 rounded-2xl focus:ring-2 focus:ring-(--brand) focus:border-transparent outline-hidden transition-all"
-                  />
-                </div>
-
-                <div class="space-y-2">
-                  <label for="message" class="text-sm font-bold text-neutral-700 ml-1">How can we help?</label>
-                  <textarea 
-                    id="message"
-                    v-model="contactForm.message"
-                    required
-                    maxlength="2000"
-                    rows="4"
-                    placeholder="Tell us about your roofing supply needs..."
-                    class="w-full px-5 py-4 bg-neutral-50 border border-neutral-200 rounded-2xl focus:ring-2 focus:ring-(--brand) focus:border-transparent outline-hidden transition-all resize-none"
-                  ></textarea>
-                </div>
-
-                <!-- Honeypot -->
-                <div class="hidden" aria-hidden="true">
-                  <input v-model="contactForm.website" tabindex="-1" autocomplete="off" />
-                </div>
-
-                <div class="pt-2">
-                  <UButton 
-                    type="submit"
-                    block
-                    size="xl"
-                    :loading="formStatus === 'sending'"
-                    label="Send Enquiry" 
-                    icon="i-lucide-send"
-                    class="bg-(--brand) hover:bg-(--brand-dark) text-white font-bold py-5 rounded-2xl shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0"
-                  />
-                  <p class="mt-4 text-center text-xs text-neutral-400">
-                    This form opens your email app with your message ready to send.
-                  </p>
-                </div>
-              </form>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Location Section -->
-      <section id="location" class="py-24 scroll-mt-20 overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-12 items-center">
-          <div class="space-y-8">
-            <div class="inline-flex items-center gap-2 px-4 py-2 bg-neutral-100 rounded-full text-neutral-700 text-sm font-bold">
-              <UIcon name="i-lucide-navigation" class="size-4" />
-              Directions
-            </div>
-            <h2 class="text-4xl font-extrabold text-neutral-900 leading-tight">Centrally Located in Clovis</h2>
-            <div class="space-y-6 text-lg text-neutral-600">
-              <p>Find us in the heart of Clovis, easily accessible from the CA-168 and North Clovis Avenue. Our warehouse is positioned to serve the entire Fresno Metropolitan Area efficiently.</p>
-              
-              <div class="p-6 bg-white border border-neutral-200 rounded-3xl shadow-sm space-y-4">
-                <div class="flex items-center gap-4">
-                  <UIcon name="i-lucide-map-pin" class="size-6 text-(--brand-ink)" />
-                  <span class="font-bold text-neutral-900">{{ fullAddress }}</span>
-                </div>
-                <UButton 
-                  label="Open in Google Maps" 
-                  variant="outline"
-                  icon="i-lucide-external-link"
-                  class="w-full justify-center rounded-xl"
-                  :to="`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullAddress)}`"
-                  target="_blank"
-                />
-              </div>
-            </div>
+      <!-- FAQ SECTION -->
+      <section class="py-20 bg-slate-50">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="text-center mb-12">
+            <h2 class="text-3xl font-extrabold text-slate-900 mb-4">Frequently Asked Questions</h2>
+            <p class="text-slate-600">Quick answers to common questions about our warehouse and supplies.</p>
           </div>
+          
+          <UAccordion :items="faqs" color="neutral" variant="ghost" :ui="{
+            wrapper: 'space-y-4',
+            item: {
+              padding: 'px-6 py-4 bg-white rounded-xl shadow-sm border border-slate-100 mb-4',
+              label: 'text-lg font-bold text-slate-900',
+              content: 'text-slate-600 leading-relaxed'
+            }
+          }" />
+        </div>
+      </section>
 
-          <div class="h-[500px] bg-neutral-100 rounded-[2.5rem] overflow-hidden border border-neutral-200 shadow-inner relative group">
-            <iframe
-              v-if="fullAddress"
-              width="100%"
-              height="100%"
-              frameborder="0"
-              style="border:0"
-              :src="`https://www.google.com/maps/embed/v1/place?key=REPLACE_WITH_YOUR_KEY&q=${encodeURIComponent(fullAddress)}`"
-              allowfullscreen
-              loading="lazy"
-              referrerpolicy="no-referrer"
-              class="opacity-90 grayscale group-hover:grayscale-0 transition-all duration-700"
-            ></iframe>
-            <!-- Placeholder for maps if key is missing or for demo -->
-            <div v-else class="flex items-center justify-center h-full text-neutral-400 flex-col gap-4">
-              <UIcon name="i-lucide-map" class="size-16 opacity-20" />
-              <p>Map View Unavailable</p>
+      <!-- CONTACT SECTION -->
+      <section id="contact" class="py-20 bg-white scroll-mt-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="bg-slate-900 rounded-3xl overflow-hidden shadow-2xl">
+            <div class="grid lg:grid-cols-2">
+              <div class="p-8 sm:p-12 lg:p-16 text-white flex flex-col justify-center">
+                <h2 class="text-blue-400 font-bold uppercase tracking-wider text-sm mb-4">Get in Touch</h2>
+                <h3 class="text-3xl sm:text-4xl font-extrabold mb-8">Have questions about stock or logistics?</h3>
+                <p class="text-slate-400 text-lg mb-10">
+                  Our team is ready to assist you with specific product inquiries, bulk orders, or coordinating warehouse pickups.
+                </p>
+                
+                <div class="space-y-6">
+                  <div v-if="b.phone" class="flex items-center gap-4">
+                    <div class="size-10 rounded-lg bg-white/10 flex items-center justify-center text-blue-400">
+                      <UIcon name="i-lucide-phone" class="size-5" />
+                    </div>
+                    <span class="text-lg font-bold">{{ b.phone }}</span>
+                  </div>
+                  <div class="flex items-center gap-4">
+                    <div class="size-10 rounded-lg bg-white/10 flex items-center justify-center text-blue-400">
+                      <UIcon name="i-lucide-map-pin" class="size-5" />
+                    </div>
+                    <span class="text-slate-300">{{ b.address }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white p-8 sm:p-12 border-t lg:border-t-0 lg:border-l border-slate-100">
+                <div v-if="formStatus === 'success'" class="h-full flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-500">
+                  <div class="size-16 bg-green-100 rounded-full flex items-center justify-center text-green-600 mb-6">
+                    <UIcon name="i-lucide-check-circle" class="size-10" />
+                  </div>
+                  <h4 class="text-2xl font-bold text-slate-900 mb-2">Message Prepared</h4>
+                  <p class="text-slate-600 mb-8">
+                    Your email application should have opened. If it did not, you can contact us directly at <span class="font-bold">{{ b.email || 'info@rooflinkwarehouse.com' }}</span>.
+                  </p>
+                  <UButton @click="formStatus = 'idle'" color="neutral" variant="outline">
+                    Send another message
+                  </UButton>
+                </div>
+
+                <form v-else @submit.prevent="handleContactSubmit" class="space-y-5">
+                  <div class="grid sm:grid-cols-2 gap-5">
+                    <div class="space-y-2">
+                      <label for="name" class="text-sm font-bold text-slate-700">Full Name *</label>
+                      <input id="name" v-model="form.name" type="text" required maxlength="100"
+                             class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-all text-slate-900"
+                             placeholder="John Doe" />
+                    </div>
+                    <div class="space-y-2">
+                      <label for="email" class="text-sm font-bold text-slate-700">Email Address *</label>
+                      <input id="email" v-model="form.email" type="email" required maxlength="254"
+                             class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-all text-slate-900"
+                             placeholder="john@example.com" />
+                    </div>
+                  </div>
+                  
+                  <div class="space-y-2">
+                    <label for="phone" class="text-sm font-bold text-slate-700">Phone Number (Optional)</label>
+                    <input id="phone" v-model="form.phone" type="tel" maxlength="30"
+                           class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-all text-slate-900"
+                           placeholder="(555) 000-0000" />
+                  </div>
+
+                  <div class="space-y-2">
+                    <label for="message" class="text-sm font-bold text-slate-700">Message *</label>
+                    <textarea id="message" v-model="form.message" required rows="4" maxlength="2000"
+                              class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-all text-slate-900 resize-none"
+                              placeholder="Tell us about your project requirements..."></textarea>
+                  </div>
+
+                  <!-- Honeypot -->
+                  <div class="hidden" aria-hidden="true">
+                    <input v-model="form.website" type="text" tabindex="-1" autocomplete="off" />
+                  </div>
+
+                  <p class="text-xs text-slate-500 text-pretty">
+                    Note: This form will open your default email application with a message pre-formatted for us to review.
+                  </p>
+
+                  <UButton type="submit" size="xl" block :loading="formStatus === 'sending'"
+                           class="bg-(--brand) hover:bg-(--brand-dark) text-white font-bold h-14 rounded-xl">
+                    Prepare Message
+                  </UButton>
+                </form>
+              </div>
             </div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-neutral-900 text-white pt-20 pb-10 border-t border-white/5">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 pb-16">
-        <div class="space-y-6">
-          <div class="flex items-center gap-2">
-            <div class="size-8 bg-(--brand) rounded-lg flex items-center justify-center text-white">
-              <UIcon name="i-lucide-warehouse" class="size-5" />
+    <!-- FOOTER -->
+    <footer class="bg-slate-50 border-t border-slate-200 pt-16 pb-24 md:pb-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+          <div class="md:col-span-2">
+            <div class="flex items-center gap-2 mb-6">
+              <div class="size-8 bg-(--brand) rounded flex items-center justify-center text-white">
+                <UIcon name="i-lucide-layers" class="size-5" />
+              </div>
+              <span class="text-xl font-bold text-slate-900">{{ b.title }}</span>
             </div>
-            <span class="text-xl font-bold tracking-tight">{{ businessName }}</span>
-          </div>
-          <p class="text-neutral-400 leading-relaxed">
-            Premium roofing materials and supplies for the Clovis and Fresno area. Dedicated to contractor success and quality installations.
-          </p>
-        </div>
-
-        <div>
-          <h4 class="text-sm font-bold uppercase tracking-widest text-neutral-500 mb-6">Quick Links</h4>
-          <ul class="space-y-4">
-            <li v-for="link in navLinks" :key="link.href">
-              <a :href="link.href" class="text-neutral-300 hover:text-white transition-colors">{{ link.name }}</a>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h4 class="text-sm font-bold uppercase tracking-widest text-neutral-500 mb-6">Warehouse</h4>
-          <address class="not-italic text-neutral-300 space-y-4">
-            <p v-if="fullAddress">{{ fullAddress }}</p>
-            <p v-if="phone">
-              <a :href="`tel:${phone}`" class="hover:text-white transition-colors">{{ phone }}</a>
+            <p class="text-slate-600 max-w-sm mb-6 leading-relaxed">
+              Your reliable local partner for quality roofing materials in Clovis, CA. Serving contractors and homeowners with expert inventory and support.
             </p>
-          </address>
-        </div>
+            <div class="flex items-center gap-4">
+              <UBadge color="primary" variant="soft" class="bg-blue-50 text-blue-700 font-bold">
+                {{ b.category }}
+              </UBadge>
+              <span class="text-slate-400 text-sm">|</span>
+              <span class="text-slate-500 text-sm">Founded for the Community</span>
+            </div>
+          </div>
+          
+          <div>
+            <h4 class="font-bold text-slate-900 mb-6 uppercase tracking-wider text-xs">Quick Links</h4>
+            <ul class="space-y-4">
+              <li v-for="link in navLinks" :key="link.href">
+                <a :href="link.href" class="text-slate-600 hover:text-(--brand-ink) transition-colors font-medium">
+                  {{ link.name }}
+                </a>
+              </li>
+              <li>
+                <a :href="mapsUrl" target="_blank" class="text-slate-600 hover:text-(--brand-ink) transition-colors font-medium">
+                  Get Directions
+                </a>
+              </li>
+            </ul>
+          </div>
 
-        <div>
-          <h4 class="text-sm font-bold uppercase tracking-widest text-neutral-500 mb-6">Accessibility</h4>
-          <div class="flex flex-wrap gap-2">
-            <UBadge 
-              v-for="opt in accessibilityOptions" 
-              :key="opt.name" 
-              :label="opt.name"
-              color="neutral" 
-              variant="subtle"
-              class="bg-white/5 text-neutral-400 border-transparent text-[10px]"
-            />
+          <div>
+            <h4 class="font-bold text-slate-900 mb-6 uppercase tracking-wider text-xs">Direct Support</h4>
+            <ul class="space-y-4">
+              <li v-if="b.phone" class="flex items-center gap-3">
+                <UIcon name="i-lucide-phone" class="size-4 text-(--brand-ink)" />
+                <a :href="`tel:${b.phone}`" class="text-slate-600 hover:text-(--brand-ink) font-bold">{{ b.phone }}</a>
+              </li>
+              <li class="flex items-start gap-3">
+                <UIcon name="i-lucide-map-pin" class="size-4 text-(--brand-ink) mt-1 shrink-0" />
+                <span class="text-slate-600 leading-tight">{{ b.address }}</span>
+              </li>
+            </ul>
           </div>
         </div>
-      </div>
-      
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
-        <p class="text-sm text-neutral-500">
-          © {{ new Date().getFullYear() }} {{ businessName }}. All rights reserved.
-        </p>
-        <div class="flex gap-8 text-neutral-500 text-sm">
-          <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
-          <a href="#" class="hover:text-white transition-colors">Terms of Service</a>
+
+        <div class="pt-8 border-t border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
+          <p>© {{ new Date().getFullYear() }} {{ b.title }}. All rights reserved.</p>
+          <div class="flex items-center gap-6">
+            <p>Built for Clovis, California</p>
+            <div class="flex items-center gap-1">
+              <div class="size-1.5 rounded-full bg-green-500"></div>
+              <span>Open for pickup</span>
+            </div>
+          </div>
         </div>
       </div>
     </footer>
 
-    <!-- Mobile Sticky Bar -->
-    <div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-neutral-100 px-4 py-3 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_30px_rgb(0,0,0,0.1)]">
+    <!-- MOBILE STICKY BAR -->
+    <div v-if="b.phone || mapsUrl" class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl p-4 pb-[env(safe-area-inset-bottom)]">
       <div class="flex gap-3 max-w-lg mx-auto">
-        <UButton 
-          v-if="phone"
-          block
-          size="xl"
-          icon="i-lucide-phone"
-          label="Call Now"
-          class="flex-1 bg-(--brand) hover:bg-(--brand-dark) text-white font-bold rounded-xl"
-          :to="`tel:${phone}`"
-        />
-        <UButton 
-          v-if="fullAddress"
-          size="xl"
-          icon="i-lucide-navigation"
-          class="bg-neutral-100 hover:bg-neutral-200 text-neutral-900 border-none rounded-xl"
-          aria-label="Directions"
-          :to="`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullAddress)}`"
-          target="_blank"
-        />
+        <UButton v-if="b.phone" :to="`tel:${b.phone}`" color="neutral" variant="outline" size="lg" class="grow font-bold h-12 shadow-sm">
+          <template #leading>
+            <UIcon name="i-lucide-phone" />
+          </template>
+          Call
+        </UButton>
+        <UButton :to="mapsUrl" target="_blank" color="primary" size="lg" class="grow bg-(--brand) hover:bg-(--brand-dark) font-bold h-12 shadow-md">
+          <template #leading>
+            <UIcon name="i-lucide-navigation" />
+          </template>
+          Directions
+        </UButton>
       </div>
     </div>
   </div>
 </template>
 
 <style>
-/* Smooth focus rings */
+/* Custom Industrial Textures & Refinements */
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+:root {
+  --brand: #1e40af;
+  --brand-dark: #1e3a8a;
+  --brand-soft: #eff6ff;
+  --brand-ink: #1e40af;
+}
+
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle pattern for sections */
+.bg-grid-slate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='rgb(15 23 42 / 0.04)'%3E%3Cpath d='M0 .5H31.5V32'/%3E%3C/svg%3E");
+}
+
+/* Scroll padding for anchors */
+.scroll-smooth {
+  scroll-behavior: smooth;
+}
+
+/* Better focus states for accessibility */
 :focus-visible {
   outline: 2px solid var(--brand);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
-/* Custom selection color */
-::selection {
-  background-color: var(--brand-soft);
-  color: var(--brand-ink);
+/* Ensure images don't distort */
+img {
+  max-width: 100%;
+  height: auto;
 }
 
-/* Hide scrollbar for clean UI */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+/* Hide broken image placeholders */
+img[style*="display: none"] {
+  display: none !important;
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+
+/* Fluid typography hints */
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 </style>
